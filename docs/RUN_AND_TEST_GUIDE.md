@@ -1,6 +1,6 @@
 # Marico AI General Trade Telecalling — Run & Test Guide
 
-This guide covers environment setup, API key configuration for Dual-Mode voice operation, launching the full-stack app locally, running the 37-test automated suite, and walking through a live end-to-end demo across all 19 evaluation scenarios (`CS01`–`CS19`) and the 6 Live Surprise Scenarios.
+This guide covers environment setup, API key configuration for Dual-Mode voice operation, launching the full-stack app locally, running the 38-test automated suite, and walking through a live end-to-end demo across all 19 evaluation scenarios (`CS01`–`CS19`) and the 6 Live Surprise Scenarios.
 
 ---
 
@@ -105,7 +105,7 @@ npm run dev
 
 ## 4. Running Automated Tests & Build Checks
 
-Run the full **37-test automated suite** (ETL integrity, Pre-Call Intelligence, Guardrails, all 19 `Call_Scenarios`, REST API, and live WebSocket order persistence):
+Run the full **38-test automated suite** (ETL integrity, Pre-Call Intelligence, Guardrails, all 19 `Call_Scenarios`, REST API, and live WebSocket order persistence):
 
 ```powershell
 # From project root
@@ -113,9 +113,9 @@ $env:PYTHONPATH="backend"
 python -m pytest tests -v
 ```
 
-Expected output: **`37 passed`** across:
+Expected output: **`38 passed`** across:
 - `tests/test_etl_and_intelligence.py` (5 tests)
-- `tests/test_state_machine_guardrails.py` (10 tests)
+- `tests/test_state_machine_guardrails.py` (11 tests)
 - `tests/test_scenarios_harness.py` (19 end-to-end tests covering `CS01`–`CS19`)
 - `tests/test_api_and_ws.py` (3 live FastAPI REST + WebSocket integration tests)
 

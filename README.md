@@ -60,7 +60,7 @@ npm install
 npm run dev
 ```
 
-### 4. Run Automated 37-Test Verification Suite
+### 4. Run Automated 38-Test Verification Suite
 ```powershell
 $env:PYTHONPATH="backend"
 python -m pytest tests -v
