@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw, RotateCcw, Package, PhoneForwarded, AlertOctagon, Lightbulb } from "lucide-react";
 import { api } from "../lib/api";
 
-export default function OmsDashboard({ refreshSignal }) {
+export default function OmsDashboard({ refreshSignal, onDbReset }) {
   const [summary, setSummary] = useState(null);
   const [orders, setOrders] = useState([]);
   const [callbacks, setCallbacks] = useState([]);
@@ -43,6 +43,7 @@ export default function OmsDashboard({ refreshSignal }) {
     if (!window.confirm("Reset demo database back to the clean Excel snapshot?")) return;
     await api.resetDemoDb();
     await loadAll();
+    onDbReset?.();
   };
 
   const kpis = [

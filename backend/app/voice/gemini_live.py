@@ -36,6 +36,7 @@ class GeminiLiveVoiceAdapter(VoiceSessionAdapter):
         self._recv_task: asyncio.Task[None] | None = None
         self._send_lock = asyncio.Lock()
         self._tool_in_flight = False
+        self._stopped = False
 
     async def start(self) -> None:
         if self.machine.state.outcome == "BLOCKED_DNC":
@@ -125,21 +126,22 @@ class GeminiLiveVoiceAdapter(VoiceSessionAdapter):
         await self.emit_state_snapshot()
 
         # Trigger outbound opening greeting
-        await self._session.send_client_content(
-            turns=types.Content(
-                role="user",
-                parts=[
-                    types.Part(
-                        text=(
-                            f"The outbound call has just connected. Greet {self.machine.brief.retailer_name} "
-                            f"warmly in {self.machine.brief.preferred_language} and verify store identity "
-                            "before mentioning any purchase history."
+        async with self._send_lock:
+            await self._session.send_client_content(
+                turns=types.Content(
+                    role="user",
+                    parts=[
+                        types.Part(
+                            text=(
+                                f"The outbound call has just connected. Greet {self.machine.brief.retailer_name} "
+                                f"warmly in {self.machine.brief.preferred_language} and verify store identity "
+                                "before mentioning any purchase history."
+                            )
                         )
-                    )
-                ],
-            ),
-            turn_complete=True,
-        )
+                    ],
+                ),
+                turn_complete=True,
+            )
 
     async def _receive_loop(self) -> None:
         from google.genai import types  # type: ignore[import-not-found]
@@ -291,6 +293,9 @@ class GeminiLiveVoiceAdapter(VoiceSessionAdapter):
             await self._session.send_realtime_input(audio_stream_end=True)
 
     async def stop(self) -> None:
+        if self._stopped:
+            return
+        self._stopped = True
         self.active = False
         if self._recv_task:
             self._recv_task.cancel()

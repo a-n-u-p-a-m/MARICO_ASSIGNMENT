@@ -89,7 +89,7 @@ class Settings(BaseModel):
     # Mode 2: Cascaded Indic Voice Pipeline (Sarvam AI)
     sarvam_api_key: str = Field(default_factory=lambda: os.getenv("SARVAM_API_KEY", ""))
     sarvam_stt_model: str = Field(
-        default_factory=lambda: os.getenv("SARVAM_STT_MODEL", "saaras:v3")
+        default_factory=lambda: os.getenv("SARVAM_STT_MODEL", "saaras:v4")
     )
     sarvam_tts_model: str = Field(
         default_factory=lambda: os.getenv("SARVAM_TTS_MODEL", "bulbul:v3")

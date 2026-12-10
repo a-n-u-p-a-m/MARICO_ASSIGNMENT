@@ -61,7 +61,12 @@ export function useCallSession({ onCallFinished } = {}) {
       stopMic();
       playerRef.current?.stopAll();
       if (wsRef.current) {
-        wsRef.current.close();
+        const oldWs = wsRef.current;
+        oldWs.onopen = null;
+        oldWs.onmessage = null;
+        oldWs.onerror = null;
+        oldWs.onclose = null;
+        oldWs.close();
       }
 
       const sid = makeSessionId();
@@ -93,6 +98,7 @@ export function useCallSession({ onCallFinished } = {}) {
       };
 
       ws.onmessage = (evt) => {
+        if (wsRef.current !== ws) return;
         const msg = JSON.parse(evt.data);
 
         if (msg.type === "session_started") {
@@ -124,6 +130,13 @@ export function useCallSession({ onCallFinished } = {}) {
           setGuardrails((prev) => [...prev, msg]);
         } else if (msg.type === "state_update") {
           setCallState(msg);
+          if (
+            ["ORDER_CONFIRMED", "CALLBACK_SCHEDULED", "ESCALATED_TO_HUMAN", "DO_NOT_CALL", "MARKET_INSIGHT_CAPTURED"].includes(
+              msg.outcome
+            )
+          ) {
+            onCallFinished?.(msg);
+          }
         } else if (msg.type === "session_ended") {
           setStatus("ended");
           stopMic();
@@ -134,13 +147,15 @@ export function useCallSession({ onCallFinished } = {}) {
       };
 
       ws.onerror = () => {
+        if (wsRef.current !== ws) return;
         setError("WebSocket connection failed. Ensure FastAPI backend is running on port 8000.");
         setStatus("idle");
       };
 
       ws.onclose = () => {
+        if (wsRef.current !== ws) return;
         stopMic();
-        setStatus((prev) => (prev === "active" ? "ended" : prev));
+        setStatus((prev) => (prev === "active" || prev === "connecting" ? "ended" : prev));
       };
     },
     [voiceMode, browserTtsEnabled, activeMode, stopMic, onCallFinished]

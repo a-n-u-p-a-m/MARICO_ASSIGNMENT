@@ -54,6 +54,11 @@ async def call_websocket(websocket: WebSocket, session_id: str) -> None:
                     continue
 
                 adapter, fallback_notice = create_voice_adapter(requested_mode, machine, emit)
+                # Persist the actual resolved voice mode (e.g., if keys fell back to simulator)
+                if machine.state.voice_mode != adapter.mode_name:
+                    machine.state.voice_mode = adapter.mode_name
+                    machine._persist_session_log()
+
                 await emit(
                     {
                         "type": "session_started",
@@ -64,7 +69,16 @@ async def call_websocket(websocket: WebSocket, session_id: str) -> None:
                         "brief": machine.brief.model_dump(),
                     }
                 )
-                await adapter.start()
+                try:
+                    await adapter.start()
+                except Exception as exc:
+                    logger.exception("Failed to start adapter in session %s", session_id)
+                    await emit({"type": "error", "message": f"Failed to start voice session: {exc}"})
+                    try:
+                        await adapter.stop()
+                    except Exception:
+                        pass
+                    adapter = None
 
             elif msg_type == "user_text" and adapter is not None:
                 text = str(msg.get("text", "")).strip()
@@ -117,4 +131,9 @@ async def call_websocket(websocket: WebSocket, session_id: str) -> None:
         except Exception:
             pass
     finally:
+        if adapter is not None:
+            try:
+                await adapter.stop()
+            except Exception:
+                pass
         db.close()

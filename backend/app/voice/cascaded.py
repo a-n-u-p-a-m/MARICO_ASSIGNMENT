@@ -1,9 +1,9 @@
 """Mode 2: Cascaded Streaming Indic Voice Adapter.
 
 Pipeline:
-  1. Sarvam AI Saarika STT (10 Indian languages + English code-switching + ASR confidence)
-  2. Gemini 2.5 Flash LLM with deterministic multi-turn function calling (11 tools)
-  3. Sarvam AI Bulbul Neural Indic TTS (natural regional Indian voice output)
+  1. Sarvam AI Saaras v4 STT (10+ Indian languages + English code-switching + ASR confidence)
+  2. Gemini 3.5 Flash Lite LLM with deterministic multi-turn function calling (11 tools)
+  3. Sarvam AI Bulbul v3 Neural Indic TTS (natural regional Indian voice output)
 
 Best suited for:
 - Full 10-language regional Indian accent fidelity (including Odia, Assamese, Malayalam, Gujarati)
@@ -57,6 +57,7 @@ class CascadedIndicVoiceAdapter(VoiceSessionAdapter):
         self._history: list[dict[str, Any]] = []
         self._http = httpx.AsyncClient(timeout=30.0)
         self._system_prompt = build_agent_system_prompt(self.machine.brief)
+        self._stopped = False
 
     async def start(self) -> None:
         if self.machine.state.outcome == "BLOCKED_DNC":
@@ -116,11 +117,11 @@ class CascadedIndicVoiceAdapter(VoiceSessionAdapter):
             for i in range(0, len(pcm_bytes), max_chunk_bytes)
         ]
 
-        # Upgrade deprecated saarika:v2.5 automatically to saaras:v3 / saaras:v4
+        # Upgrade deprecated saarika:* automatically and prefer saaras:v4 first
         configured_stt = self.settings.sarvam_stt_model.strip()
-        if configured_stt.startswith("saarika"):
-            configured_stt = "saaras:v3"
-        stt_candidates = list(dict.fromkeys([configured_stt, "saaras:v3", "saaras:v4"]))
+        if configured_stt.startswith("saarika") or configured_stt == "saaras:v3":
+            configured_stt = "saaras:v4"
+        stt_candidates = list(dict.fromkeys([configured_stt, "saaras:v4", "saaras:v3"]))
 
         transcripts: list[str] = []
         detected_lang = self.machine.state.active_language
@@ -250,8 +251,10 @@ class CascadedIndicVoiceAdapter(VoiceSessionAdapter):
             fn_calls = [p.function_call for p in parts if getattr(p, "function_call", None)]
             if not fn_calls:
                 text_reply = "".join(p.text for p in parts if getattr(p, "text", None)).strip()
-                self._history.append({"role": "model", "parts": [{"text": text_reply}]})
-                return text_reply
+                if text_reply:
+                    self._history.append({"role": "model", "parts": [{"text": text_reply}]})
+                    return text_reply
+                break
 
             # Append model's tool-call turn and execute each deterministic tool
             self._history.append(content)
@@ -355,6 +358,9 @@ class CascadedIndicVoiceAdapter(VoiceSessionAdapter):
         await self.emit({"type": "tts_fallback", "text": text, "language": language})
 
     async def stop(self) -> None:
+        if self._stopped:
+            return
+        self._stopped = True
         self.active = False
         await self._http.aclose()
         summary = self.machine.close_call()

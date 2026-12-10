@@ -202,8 +202,24 @@ def test_cs16_dnc_opt_out_persists_to_database(seeded_db: Session) -> None:
     assert res.ok and res.code == "DNC_RECORDED"
     assert machine.state.outcome == "DO_NOT_CALL"
 
+    # Subsequent order attempts in the same session must be blocked
+    blocked = tools.execute("add_or_update_cart_item", {"sku_id": " p001 ", "quantity": 5})
+    assert not blocked.ok and blocked.code == "BLOCKED_DNC"
+
     pref = seeded_db.get(RetailerPreference, "R004")
     assert pref is not None and pref.do_not_call_flag is True
+
+
+def test_sku_id_normalization_and_cart_removal(seeded_db: Session) -> None:
+    machine = OrderStateMachine(seeded_db, "R002", scenario_id="CS01")
+    tools = ToolDispatcher(machine)
+    tools.execute("verify_retailer_identity", {"is_correct_retailer": True})
+
+    assert tools.execute("check_inventory", {"sku_id": " p001 "}).ok
+    assert tools.execute("add_or_update_cart_item", {"sku_id": " p001 ", "quantity": 5}).ok
+    assert "P001" in machine.state.cart
+    assert tools.execute("remove_cart_item", {"sku_id": " p001 "}).ok
+    assert len(machine.state.cart) == 0
 
 
 def test_cs02_callback_cs06_complaint_cs18_unclear_cs19_insight(seeded_db: Session) -> None:

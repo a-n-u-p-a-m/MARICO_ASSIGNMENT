@@ -26,7 +26,15 @@ export default function App() {
   });
 
   useEffect(() => {
-    api.getHealth().then(setHealth).catch(() => {});
+    api
+      .getHealth()
+      .then((h) => {
+        setHealth(h);
+        if (h?.default_voice_mode && h?.available_voice_modes?.[h.default_voice_mode]) {
+          session.setVoiceMode(h.default_voice_mode);
+        }
+      })
+      .catch(() => {});
     api.listScenarios().then(setScenarios).catch(() => {});
   }, []);
 
@@ -38,12 +46,12 @@ export default function App() {
       })
       .then(setRetailers)
       .catch(() => {});
-  }, [search, languageFilter]);
+  }, [search, languageFilter, omsRefreshSignal]);
 
   useEffect(() => {
     if (!selectedRetailerId) return;
     api.getRetailerBrief(selectedRetailerId).then(setPreviewBrief).catch(() => {});
-  }, [selectedRetailerId]);
+  }, [selectedRetailerId, omsRefreshSignal]);
 
   const selectedRetailer =
     retailers.find((r) => r.retailer_id === selectedRetailerId) ||
@@ -158,7 +166,12 @@ export default function App() {
             </div>
             <div className="lg:col-span-4 h-full min-h-[420px]">
               <LiveInspector
-                brief={session.brief || previewBrief}
+                brief={
+                  session.status === "active" ||
+                  session.brief?.retailer_id === selectedRetailerId
+                    ? session.brief || previewBrief
+                    : previewBrief
+                }
                 callState={session.callState}
                 toolEvents={session.toolEvents}
                 guardrails={session.guardrails}
@@ -173,7 +186,12 @@ export default function App() {
           <ScenarioLauncher scenarios={scenarios} onLaunchScenario={handleLaunchScenario} />
         )}
 
-        {tab === "oms" && <OmsDashboard refreshSignal={omsRefreshSignal} />}
+        {tab === "oms" && (
+          <OmsDashboard
+            refreshSignal={omsRefreshSignal}
+            onDbReset={() => setOmsRefreshSignal((n) => n + 1)}
+          />
+        )}
       </main>
     </div>
   );

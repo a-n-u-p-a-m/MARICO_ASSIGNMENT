@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   PhoneCall,
   PhoneOff,
@@ -27,13 +27,23 @@ export default function CallConsole({
 }) {
   const [inputText, setInputText] = useState("");
   const [simulateUnclear, setSimulateUnclear] = useState(false);
+  const transcriptEndRef = useRef(null);
 
   const isDnc = selectedRetailer?.do_not_call_flag;
+  const isConnecting = session.status === "connecting";
   const isActive = session.status === "active";
+  const isTerminalOutcome = ["BLOCKED_DNC", "WRONG_RETAILER", "DO_NOT_CALL"].includes(
+    session.callState?.outcome
+  );
+  const canConverse = isActive && !isTerminalOutcome;
+
+  useEffect(() => {
+    transcriptEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [session.transcript.length]);
 
   const handleSend = (e) => {
     e.preventDefault();
-    if (!inputText.trim() || !isActive) return;
+    if (!inputText.trim() || !canConverse) return;
     session.sendText(inputText.trim(), {
       asrConfidence: simulateUnclear ? 0.38 : 0.96,
     });
@@ -81,7 +91,7 @@ export default function CallConsole({
 
             {!isActive ? (
               <button
-                disabled={!selectedRetailer}
+                disabled={!selectedRetailer || isConnecting}
                 onClick={() =>
                   session.startCall({
                     retailerId: selectedRetailer.retailer_id,
@@ -92,13 +102,18 @@ export default function CallConsole({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-marico-teal hover:bg-teal-500 text-slate-950 disabled:opacity-40"
               >
                 <PhoneCall className="w-4 h-4" />
-                {isDnc ? "Test DNC Gate" : "Start Outbound Call"}
+                {isConnecting
+                  ? "Connecting..."
+                  : isDnc
+                  ? "Test DNC Gate"
+                  : "Start Outbound Call"}
               </button>
             ) : (
               <>
                 <button
+                  disabled={!canConverse}
                   onClick={session.toggleMic}
-                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg disabled:opacity-40 ${
                     session.micActive
                       ? "bg-amber-500 text-slate-950 animate-pulse"
                       : "bg-marico-blue hover:bg-blue-600 text-white"
@@ -219,11 +234,12 @@ export default function CallConsole({
             );
           })
         )}
+        <div ref={transcriptEndRef} />
       </div>
 
       {/* Quick Scenario Utterance Chips + Text Fallback Input */}
       <div className="p-3 border-t border-slate-800 bg-slate-950/60 space-y-2">
-        {isActive && activeScenario?.sample_utterances?.length > 0 && (
+        {canConverse && activeScenario?.sample_utterances?.length > 0 && (
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1 text-[10px] text-amber-300 font-medium">
               <Sparkles className="w-3 h-3" /> Quick Test:
@@ -248,12 +264,14 @@ export default function CallConsole({
         <form onSubmit={handleSend} className="flex items-center gap-2">
           <input
             type="text"
-            disabled={!isActive}
+            disabled={!canConverse}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             placeholder={
-              isActive
+              canConverse
                 ? "Type retailer reply (Hindi, English, or regional) or use Speak mic..."
+                : isTerminalOutcome
+                ? `Call halted (${session.callState?.outcome}). Click End to finish.`
                 : "Start a call to converse..."
             }
             className="flex-1 px-3 py-2 text-xs bg-slate-900 border border-slate-800 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-marico-teal disabled:opacity-50"
@@ -269,7 +287,7 @@ export default function CallConsole({
           </label>
           <button
             type="submit"
-            disabled={!isActive || !inputText.trim()}
+            disabled={!canConverse || !inputText.trim()}
             className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg bg-marico-teal text-slate-950 hover:bg-teal-500 disabled:opacity-40"
           >
             <Send className="w-3.5 h-3.5" /> Send

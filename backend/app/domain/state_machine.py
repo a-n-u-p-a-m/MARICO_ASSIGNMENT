@@ -184,7 +184,7 @@ class OrderStateMachine:
         self.db.commit()
 
     def _check_call_active_and_verified(self, tool_name: str, args: dict[str, Any]) -> ToolExecutionResult | None:
-        if self.state.outcome == "BLOCKED_DNC":
+        if self.state.outcome in {"BLOCKED_DNC", "DO_NOT_CALL"}:
             return self._record_tool(
                 ToolExecutionResult(
                     tool_name=tool_name,
@@ -400,7 +400,7 @@ class OrderStateMachine:
     # ------------------------------------------------------------------
     def check_inventory(self, sku_id: str) -> ToolExecutionResult:
         args = {"sku_id": sku_id}
-        product = self.db.get(Product, sku_id.upper())
+        product = self.db.get(Product, sku_id.strip().upper())
         if product is None:
             return self._record_tool(
                 ToolExecutionResult(
@@ -538,7 +538,7 @@ class OrderStateMachine:
             )
 
         # 3. Validate SKU existence
-        product = self.db.get(Product, sku_id.upper())
+        product = self.db.get(Product, sku_id.strip().upper())
         if product is None:
             return self._record_tool(
                 ToolExecutionResult(
@@ -659,7 +659,7 @@ class OrderStateMachine:
         if blocked:
             return blocked
 
-        key = sku_id.upper()
+        key = sku_id.strip().upper()
         if key not in self.state.cart:
             return self._record_tool(
                 ToolExecutionResult(
